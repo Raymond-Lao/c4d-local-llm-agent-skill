@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>郑州西亚斯学院周边交互式地图 — 本地 Gemma 4 E4B 生成</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+  html, body { margin:0; height:100%; font-family: "Microsoft YaHei", system-ui, sans-serif; }
+  #map { height: 100%; width: 100%; }
+  #panel {
+    position: absolute; z-index: 1000; top: 12px; left: 12px; right: 12px;
+    background: rgba(255,255,255,0.94); padding: 12px 16px; border-radius: 10px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.2); max-width: 580px;
+  }
+  #panel h1 { font-size: 18px; margin: 0 0 6px; }
+  #panel p { font-size: 13px; margin: 4px 0; color: #333; }
+  .tag { display:inline-block; background:#2563eb; color:#fff; border-radius:6px; padding:1px 6px; font-size:12px; }
+</style>
+</head>
+<body>
+<div id="panel">
+  <h1>郑州西亚斯学院周边交互式地图</h1>
+  <p><span class="tag">本地生成</span> 数据由 <b>Gemma 4 E4B (google/gemma-4-e4b, Q4_K_M, 本地 LM Studio / Bionic 运行)</b> 以结构化 JSON 输出，共 9 个标记点。</p>
+  <p>可缩放、可拖动；点击标记查看地点名称与简介。坐标已由 WGS-84 转换为 GCJ-02 以对齐底图。</p>
+</div>
+<div id="map"></div>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+const markers = [
+  {name: "SIAS University", name_zh: "\u90d1\u5dde\u897f\u4e9a\u65af\u5b66\u9662", lat: 34.398707, lng: 113.736150, desc: "\u8be5\u6821\u662f\u4f4d\u4e8e\u6cb3\u5357\u65b0\u90d1\u7684\u4e00\u6240\u7efc\u5408\u6027\u5927\u5b66\u3002"},
+  {name: "Main Gate", name_zh: "\u4e3b\u6821\u95e8", lat: 34.403708, lng: 113.734150, desc: "\u8fdb\u5165\u6821\u56ed\u7684\u4e3b\u8981\u901a\u9053\u548c\u6807\u5fd7\u70b9\u3002"},
+  {name: "University Library", name_zh: "\u5b66\u6821\u56fe\u4e66\u9986", lat: 34.404711, lng: 113.737151, desc: "\u63d0\u4f9b\u5b66\u672f\u8d44\u6e90\u548c\u5b66\u4e60\u73af\u5883\u7684\u4e2d\u5fc3\u9986\u85cf\u5efa\u7b51\u3002"},
+  {name: "Central Cafeteria", name_zh: "\u4e2d\u592e\u98df\u5802", lat: 34.402708, lng: 113.735150, desc: "\u5b66\u751f\u65e5\u5e38\u7528\u9910\u7684\u4e3b\u8981\u573a\u6240\uff0c\u63d0\u4f9b\u5404\u7c7b\u9910\u98df\u3002"},
+  {name: "Sports Stadium", name_zh: "\u4f53\u80b2\u9986/\u8fd0\u52a8\u573a", lat: 34.401712, lng: 113.741151, desc: "\u7528\u4e8e\u4e3e\u529e\u4f53\u80b2\u6d3b\u52a8\u548c\u6237\u5916\u953b\u70bc\u7684\u8bbe\u65bd\u3002"},
+  {name: "Science Lab Building", name_zh: "\u79d1\u5b66\u5b9e\u9a8c\u697c", lat: 34.405707, lng: 113.732149, desc: "\u5b58\u653e\u5404\u7c7b\u4e13\u4e1a\u5b9e\u9a8c\u5ba4\u8bbe\u5907\u548c\u6559\u5b66\u5b9e\u8df5\u7684\u5efa\u7b51\u3002"},
+  {name: "Nearby Bus Stop", name_zh: "\u9644\u8fd1\u516c\u4ea4\u7ad9", lat: 34.400704, lng: 113.731148, desc: "\u4e3a\u5e08\u751f\u63d0\u4f9b\u7684\u4fbf\u6377\u516c\u5171\u4ea4\u901a\u7ad9\u70b9\u3002"},
+  {name: "Local Commercial Area", name_zh: "\u5468\u8fb9\u7684\u5546\u4e1a\u533a", lat: 34.396708, lng: 113.739150, desc: "\u6821\u5916\u4e0e\u6821\u56ed\u8fde\u63a5\u7684\u8d2d\u7269\u548c\u9910\u996e\u4fbf\u5229\u533a\u57df\u3002"},
+  {name: "Student Dormitories", name_zh: "\u5b66\u751f\u5bbf\u820d\u697c", lat: 34.403709, lng: 113.735150, desc: "\u4e3a\u5728\u6821\u5b66\u751f\u63d0\u4f9b\u7684\u4f4f\u5bbf\u5c45\u4f4f\u5355\u5143\u3002"}
+];
+const map = L.map('map').setView([34.398707, 113.736150], 16);
+
+// 高德矢量底图（国内直连）
+const amap = L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}', {
+  subdomains: ['1','2','3','4'],
+  maxZoom: 18,
+  attribution: '&copy; 高德地图 GS(2023)1314号'
+});
+// OpenStreetMap 备选底图
+const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: '&copy; OpenStreetMap'
+});
+amap.addTo(map);
+L.control.layers({'高德地图': amap, 'OpenStreetMap': osm}, null, {position:'topright'}).addTo(map);
+
+markers.forEach(function (m) {
+  L.marker([m.lat, m.lng]).addTo(map)
+    .bindTooltip(m.name)
+    .bindPopup('<b>' + m.name_zh + '</b><br>' + m.desc + '<br><small>' + m.name + '</small>');
+});
+</script>
+</body>
+</html>
